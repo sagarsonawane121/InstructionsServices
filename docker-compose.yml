@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bankdb
+      POSTGRES_USER: bank
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-bank_dev_password}
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bank -d bankdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    ports: ["9094:9094"]
+  discovery-server:
+    build:
+      context: .
+      args: {MODULE: discovery-server}
+    ports: ["8761:8761"]
+  auth-service:
+    build:
+      context: .
+      args: {MODULE: auth-service}
+    environment: &shared
+      DB_URL: jdbc:postgresql://postgres:5432/bankdb
+      DB_USER: bank
+      DB_PASSWORD: ${DB_PASSWORD:-bank_dev_password}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-before-deploying-123456}
+      EUREKA_URL: http://discovery-server:8761/eureka/
+    depends_on: [postgres, discovery-server]
+    ports: ["8083:8083"]
+  instruction-service:
+    build:
+      context: .
+      args: {MODULE: instruction-service}
+    environment:
+      <<: *shared
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on: [postgres, kafka, discovery-server]
+    ports: ["8081:8081"]
+  instruction-adapter-service:
+    build:
+      context: .
+      args: {MODULE: instruction-adapter-service}
+    environment:
+      <<: *shared
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on: [postgres, kafka, discovery-server]
+    ports: ["8082:8082"]
+  api-gateway:
+    build:
+      context: .
+      args: {MODULE: api-gateway}
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-before-deploying-123456}
+      EUREKA_URL: http://discovery-server:8761/eureka/
+    depends_on: [discovery-server, auth-service, instruction-service, instruction-adapter-service]
+    ports: ["8080:8080"]

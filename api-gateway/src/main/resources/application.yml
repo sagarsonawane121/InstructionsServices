@@ -1,0 +1,34 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: auth
+              uri: lb://auth-service
+              predicates:
+                - Path=/api/auth/**
+            - id: instructions
+              uri: lb://instruction-service
+              predicates:
+                - Path=/api/instructions/**
+            - id: adapter
+              uri: lb://instruction-adapter-service
+              predicates:
+                - Path=/api/adapter/**
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-before-deploying-123456}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics

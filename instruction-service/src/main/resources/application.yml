@@ -1,0 +1,37 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: instruction-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bankdb}
+    username: ${DB_USER:bank}
+    password: ${DB_PASSWORD:bank_dev_password}
+  jpa:
+    hibernate:
+      ddl-auto: update
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-before-deploying-123456}
+resilience4j:
+  circuitbreaker:
+    instances:
+      adapter:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,loggers
